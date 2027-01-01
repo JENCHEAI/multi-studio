@@ -9,6 +9,7 @@ app = FastAPI(title=settings.app_name, version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin, "http://127.0.0.1:5500", "http://localhost:8000"],
+    allow_origin_regex=r".*",
     allow_credentials=True,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
