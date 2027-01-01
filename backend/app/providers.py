@@ -5,7 +5,7 @@ def provider_status(studio: str) -> bool:
     if studio in ("text", "writing", "document", "graphics"):
         return bool(settings.text_provider_url and settings.text_provider_api_key and settings.text_provider_model)
     if studio == "image":
-    return bool(settings.openai_api_key or (settings.image_provider_url and settings.image_provider_api_key))
+    	return bool(settings.openai_api_key or (settings.image_provider_url and settings.image_provider_api_key))
     if studio == "video":
         return bool(settings.video_provider_url and settings.video_provider_api_key)
     if studio == "music":
