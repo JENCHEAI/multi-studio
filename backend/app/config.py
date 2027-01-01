@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     text_provider_model: str = ""
     image_provider_url: str = ""
     image_provider_api_key: str = ""
+    openai_api_key: str = ""
     video_provider_url: str = ""
     video_provider_api_key: str = ""
     audio_provider_url: str = ""
