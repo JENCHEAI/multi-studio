@@ -16,3 +16,4 @@ class GenerationResponse(BaseModel):
     job_id: str
     message: str
     provider_configured: bool
+    image_data: Optional[str] = None
