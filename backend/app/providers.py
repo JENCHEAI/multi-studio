@@ -39,3 +39,34 @@ async def submit_media_job(studio: str, tool: str, prompt: str):
     if not provider_status(studio):
         raise RuntimeError(f"{studio.title()} provider is not configured.")
     raise NotImplementedError(f"{studio.title()} provider adapter needs its provider-specific request and polling implementation.")
+async def generate_image(prompt: str) -> str:
+    """Generate a real image using OpenAI Images API."""
+    if not settings.openai_api_key:
+        raise RuntimeError("OpenAI image API key is not configured.")
+
+    url = "https://api.openai.com/v1/images/generations"
+
+    headers = {
+        "Authorization": f"Bearer {settings.openai_api_key}",
+        "Content-Type": "application/json"
+    }
+
+    payload = {
+        "model": "gpt-image-2.6-flare",
+        "prompt": prompt,
+        "n": 1,
+        "size": "1024x1024"
+    }
+
+    async with httpx.AsyncClient(timeout=180) as client:
+        response = await client.post(
+            url,
+            headers=headers,
+            json=payload
+        )
+        response.raise_for_status()
+        data = response.json()
+
+    image_data = data["data"][0]["b64_json"]
+
+    return "data:image/png;base64," + image_data
