@@ -1,5 +1,6 @@
 const app=document.getElementById('app');
 const studios=[
+ {id:'text',icon:'✦',name:'AI Text',desc:'Generate, improve and work with intelligent text.',tools:['AI Chat','Text Generation','Summarisation','Brainstorming','Rewrite & Improve','Text Translation']},
  {id:'image',icon:'▧',name:'AI Image Creation',desc:'Create and transform images, portraits and fashion visuals.',tools:['Text-to-image','Image-to-image','Photo enhancement','Background removal','Portrait creation','Fashion creation']},
  {id:'video',icon:'▶',name:'AI Video Creation',desc:'Build cinematic videos, adverts, avatars and music videos.',tools:['Text-to-video','Image-to-video','Cinematic storytelling','Product adverts','Talking photos','AI avatars','Video editing','Music videos']},
  {id:'graphics',icon:'◈',name:'Graphic Design Studio',desc:'Develop polished visual assets for brands and campaigns.',tools:['Flyers','Posters','Logos','Brand identity','Business cards','Social media designs','Product adverts','Thumbnails','Banners']},
@@ -67,5 +68,52 @@ function studio(id){state.active=id;nav();const s=studios.find(x=>x.id===id);app
 app.querySelectorAll('[data-tool]').forEach(el=>el.onclick=()=>{app.querySelectorAll('[data-tool]').forEach(x=>x.classList.remove('selected'));el.classList.add('selected');toolForm(id,el.dataset.tool);});toolForm(id,s.tools[0]);}
 function toolForm(id,tool){const host=document.getElementById('tool-workspace');const upload=['Image-to-image','Photo enhancement','Background removal','Portrait creation','Fashion creation','Image-to-video','Talking photos','AI avatars','Video editing','Music videos','Audio enhancement'].includes(tool);const promptLabel=tool==='Text-to-speech'?'Text to speak':tool==='Voiceovers'?'Voiceover script':tool==='Certificates'?'Certificate details':tool==='CVs'?'Career information':'Describe what you want to create';host.innerHTML=`<div class="section-head"><h2>${tool}</h2></div><div class="panel"><p class="muted">${descriptions[tool]||'Describe your requirements and desired result.'}</p>${upload?`<div class="field"><label>Reference file (optional)</label><input type="file" id="asset" accept="${id==='video'?'image/*,video/*':id==='music'?'audio/*':'image/*'}"><div class="note">A file can be selected in this preview. Upload processing and AI editing are enabled after backend integration.</div></div>`:''}<div class="field"><label for="brief">${promptLabel}</label><textarea id="brief" placeholder="${descriptions[tool]||'Describe your requirements...'}"></textarea></div><div class="row-fields"><div class="field"><label>Style / tone</label><select id="tone"><option>Professional</option><option>Cinematic</option><option>Premium and elegant</option><option>Creative and engaging</option><option>Warm and conversational</option><option>Photorealistic</option><option>Minimalist</option></select></div><div class="field"><label>Output format / length</label><select id="format"><option>Standard</option><option>Short</option><option>Detailed</option><option>Square 1:1</option><option>Portrait 3:4</option><option>Vertical 9:16</option><option>Landscape 16:9</option><option>A4 document</option></select></div></div><button class="btn" id="make">Prepare ${tool} →</button><button class="btn secondary" id="reset">Clear</button><div class="section-head"><h2>Creation output</h2><button class="btn secondary" id="copy">Copy</button></div><div class="result" id="result">Your prepared creation brief will appear here.</div><div class="note">Local preview tool. Live AI generation, file transformation and export will activate when the relevant AI provider is connected securely.</div></div>`;
 document.getElementById('make').onclick=()=>makeOutput(id,tool);document.getElementById('reset').onclick=()=>{document.getElementById('brief').value='';document.getElementById('result').textContent='Your prepared creation brief will appear here.'};document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById('result').textContent);alert('Copied.')}catch(e){alert('Select and copy the output text.')}};}
-function makeOutput(id,tool){const brief=document.getElementById('brief').value.trim(),tone=document.getElementById('tone').value,format=document.getElementById('format').value,result=document.getElementById('result');if(!brief){result.textContent='Please enter a description or content first.';return;}let extra=templates[id]||templates.writing;let output=`JENCHE AI MULTI STUDIO\n${tool.toUpperCase()}\n\nUSER BRIEF:\n${brief}\n\nSTYLE: ${tone}\nOUTPUT: ${format}\n\nPRODUCTION INSTRUCTIONS:\n${extra}\n\nQUALITY CHECK:\n- Keep all supplied names, facts and details accurate.\n- Do not invent missing personal, business or official information.\n- Check spelling, composition, accessibility and output requirements.\n- Review rights and permissions for any uploaded reference material.`;result.textContent=output;}
+async function makeOutput(id, tool) {
+ const brief = document.getElementById('brief').value.trim();
+ const tone = document.getElementById('tone').value;
+ const format = document.getElementById('format').value;
+ const result = document.getElementById('result');
+ const button = document.getElementById('make');
+ 
+ if (!brief) {
+  result.textContent = 'Please enter a description or content first.';
+  return;
+ }
+ 
+ button.disabled = true;
+ button.textContent = 'Creating...';
+ result.textContent = 'JENCHE AI is working on your creation. Please wait...';
+ 
+ try {
+  const data = await jencheCreateGeneration({
+   studio: id,
+   tool: tool,
+   prompt: brief,
+   style: tone,
+   output_format: format
+  });
+  
+  if ((id === 'graphics' || id === 'image') && data.image_data) {
+   result.textContent = '';
+   
+   const img = document.createElement('img');
+   img.src = data.image_data;
+   img.alt = 'JENCHE AI generated image';
+   img.style.maxWidth = '100%';
+   img.style.height = 'auto';
+   img.style.borderRadius = '12px';
+   img.style.display = 'block';
+   
+   result.appendChild(img);
+  } else {
+   result.textContent = data.message || 'No output returned.';
+  }
+  
+ } catch (error) {
+  result.textContent = 'Creation failed: ' + error.message;
+ } finally {
+  button.disabled = false;
+  button.textContent = 'Generate';
+ }
+}
 document.getElementById('nav').addEventListener('click',e=>{const b=e.target.closest('[data-module]');if(!b)return;if(b.dataset.module==='dashboard')dashboard();else studio(b.dataset.module);});dashboard();
