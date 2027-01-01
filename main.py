@@ -1,0 +1,49 @@
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from app.config import settings
+from app.schemas import GenerationRequest, GenerationResponse
+from app.providers import provider_status, generate_text
+from uuid import uuid4
+
+app = FastAPI(title=settings.app_name, version="0.2.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_origin, "http://127.0.0.1:5500", "http://localhost:8000"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+@app.get("/api/health")
+async def health():
+    return {"status": "ok", "app": settings.app_name, "environment": settings.app_env}
+
+@app.get("/api/providers")
+async def providers():
+    return {
+        "text": provider_status("text"),
+        "image": provider_status("image"),
+        "video": provider_status("video"),
+        "music": provider_status("music"),
+        "note": "False means credentials are not configured. Media provider adapters still require provider-specific implementation."
+    }
+
+@app.post("/api/generations", response_model=GenerationResponse)
+async def create_generation(req: GenerationRequest):
+    job_id = str(uuid4())
+    if req.studio in ("text", "writing", "document", "graphics"):
+        try:
+            output = await generate_text(
+                f"Tool: {req.tool}\nUser brief:\n{req.prompt}",
+                req.style,
+                req.output_format
+            )
+            return {"status": "completed", "job_id": job_id, "message": output, "provider_configured": True}
+        except RuntimeError as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Text provider request failed: {type(exc).__name__}")
+    raise HTTPException(
+        status_code=501,
+        detail=f"{req.studio.title()} generation is not connected yet. Select a provider and implement its adapter before enabling this tool."
+    )
