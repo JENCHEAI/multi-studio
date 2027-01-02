@@ -4,18 +4,11 @@ import logging
 import httpx
 import os
 import mimetypes
-import os
-import mimetype
-
-from pathlib import Path
-from gradio_client import Client
-
 from pathlib import Path
 from gradio_client import Client
 
 from google import genai
 from google.genai import types
-
 from app.config import settings
 
 
