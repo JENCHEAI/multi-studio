@@ -59,10 +59,12 @@ async def create_generation(req: GenerationRequest):
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc))
         except Exception as exc:
+            import logging
+            logging.exception("Image generation error")
             raise HTTPException(
-                status_code=502,
-                detail=f"Image generation failed: {type(exc).__name__}"
-            )
+        status_code=502,
+        detail=f"Image generation failed: {type(exc).__name__}: {str(exc)}"
+    )
     raise HTTPException(
         status_code=501,
         detail=f"{req.studio.title()} generation is not connected yet. Select a provider and implement its adapter before enabling this tool."
