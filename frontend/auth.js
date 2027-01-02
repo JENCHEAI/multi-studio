@@ -6,49 +6,89 @@
     return;
   }
 
-  const panel = document.createElement("section");
-  panel.id = "jenche-auth";
-  panel.innerHTML = `
-    <h2>JENCHE AI MULTI STUDIO</h2>
-    <p id="auth-status">Sign in or create your account.</p>
+  const topActions = document.querySelector(".top-actions");
+  if (!topActions) {
+    console.error("Account button location not found.");
+    return;
+  }
 
-    <form id="auth-form">
-      <input id="auth-email" type="email"
-        placeholder="Email address" required />
+  const accountBtn = document.createElement("button");
+  accountBtn.id = "account-btn";
+  accountBtn.textContent = "Login";
+  topActions.prepend(accountBtn);
 
-      <input id="auth-password" type="password"
-        placeholder="Password (minimum 6 characters)"
-        minlength="6" required />
+  const modal = document.createElement("div");
+  modal.id = "account-modal";
+  modal.innerHTML = `
+    <div class="account-card">
+      <button type="button" id="close-account">✕</button>
+      <h2>JENCHE AI MULTI STUDIO</h2>
+      <p id="auth-status">Sign in or create your account.</p>
 
-      <button type="submit" id="login-btn">Login</button>
-      <button type="button" id="signup-btn">Create Account</button>
+      <form id="auth-form">
+        <input id="auth-email" type="email"
+          placeholder="Email address" required />
+
+        <input id="auth-password" type="password"
+          placeholder="Password (minimum 6 characters)"
+          minlength="6" required />
+
+        <button type="submit" id="login-btn">Login</button>
+        <button type="button" id="signup-btn">Create Account</button>
+      </form>
+
       <button type="button" id="logout-btn" hidden>Logout</button>
-    </form>
+    </div>
   `;
 
-  document.body.prepend(panel);
-
-  const status = document.getElementById("auth-status");
-  const email = document.getElementById("auth-email");
-  const password = document.getElementById("auth-password");
-  const loginBtn = document.getElementById("login-btn");
-  const signupBtn = document.getElementById("signup-btn");
-  const logoutBtn = document.getElementById("logout-btn");
+  document.body.appendChild(modal);
 
   const style = document.createElement("style");
   style.textContent = `
-    #jenche-auth {
-      background: #07172f;
-      color: #fff;
-      padding: 22px;
-      margin: 15px auto;
-      max-width: 500px;
-      border: 1px solid #c9a64b;
-      border-radius: 14px;
-      font-family: Arial, sans-serif;
+    #account-btn {
+      background: #d9b45b;
+      color: #071426;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 15px;
+      font-weight: bold;
+      cursor: pointer;
     }
-    #jenche-auth h2 { color: #e4c46a; }
-    #jenche-auth input {
+
+    #account-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0,0,0,.75);
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    #account-modal.open {
+      display: flex;
+    }
+
+    .account-card {
+      width: 100%;
+      max-width: 430px;
+      background: #09182b;
+      color: white;
+      border: 1px solid #d9b45b;
+      border-radius: 16px;
+      padding: 24px;
+      position: relative;
+      box-sizing: border-box;
+    }
+
+    .account-card h2 {
+      color: #e4c46a;
+      font-size: 19px;
+      padding-right: 25px;
+    }
+
+    .account-card input {
       display: block;
       width: 100%;
       box-sizing: border-box;
@@ -57,37 +97,80 @@
       border-radius: 7px;
       border: 1px solid #aaa;
     }
-    #jenche-auth button {
-      padding: 12px 16px;
+
+    .account-card button {
+      padding: 11px 15px;
       margin: 5px 4px 5px 0;
       border: 0;
       border-radius: 7px;
-      background: #d5ad4e;
-      color: #07172f;
+      background: #d9b45b;
+      color: #071426;
       font-weight: bold;
+      cursor: pointer;
+    }
+
+    .account-card [hidden] {
+      display: none !important;
+    }
+
+    #close-account {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      padding: 6px 10px;
+    }
+
+    #auth-status {
+      color: #aebed0;
+      overflow-wrap: anywhere;
     }
   `;
   document.head.appendChild(style);
 
+  const status = document.getElementById("auth-status");
+  const email = document.getElementById("auth-email");
+  const password = document.getElementById("auth-password");
+  const form = document.getElementById("auth-form");
+  const signupBtn = document.getElementById("signup-btn");
+  const logoutBtn = document.getElementById("logout-btn");
+
+  accountBtn.addEventListener("click", () => {
+    modal.classList.add("open");
+  });
+
+  document.getElementById("close-account").onclick = () => {
+    modal.classList.remove("open");
+  };
+
+  modal.addEventListener("click", event => {
+    if (event.target === modal) {
+      modal.classList.remove("open");
+    }
+  });
+
   function showSession(session) {
     if (session?.user) {
+      accountBtn.textContent = "My Account";
       status.textContent = "Logged in as " + session.user.email;
       email.hidden = true;
       password.hidden = true;
-      loginBtn.hidden = true;
+      form.querySelector("#login-btn").hidden = true;
       signupBtn.hidden = true;
       logoutBtn.hidden = false;
     } else {
+      accountBtn.textContent = "Login";
       status.textContent = "Sign in or create your account.";
       email.hidden = false;
       password.hidden = false;
-      loginBtn.hidden = false;
+      form.querySelector("#login-btn").hidden = false;
       signupBtn.hidden = false;
       logoutBtn.hidden = true;
+      email.value = "";
+      password.value = "";
     }
   }
 
-  loginBtn.addEventListener("click", async function (event) {
+  form.addEventListener("submit", async event => {
     event.preventDefault();
     status.textContent = "Signing in...";
 
@@ -104,7 +187,7 @@
     showSession(data.session);
   });
 
-  signupBtn.addEventListener("click", async function () {
+  signupBtn.addEventListener("click", async () => {
     status.textContent = "Creating your account...";
 
     const { data, error } = await client.auth.signUp({
@@ -121,18 +204,22 @@
       showSession(data.session);
     } else {
       status.textContent =
-        "Account created. Check your email to confirm your address, then log in.";
+        "Account created. Check your email to confirm your address.";
     }
   });
 
-  logoutBtn.addEventListener("click", async function () {
+  logoutBtn.addEventListener("click", async () => {
+    status.textContent = "Logging out...";
+
     const { error } = await client.auth.signOut();
 
-    status.textContent = error
-      ? error.message
-      : "You have logged out.";
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
 
-    if (!error) showSession(null);
+    showSession(null);
+    modal.classList.remove("open");
   });
 
   client.auth.getSession().then(({ data, error }) => {
