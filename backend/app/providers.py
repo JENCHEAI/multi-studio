@@ -21,12 +21,8 @@ logger = logging.getLogger(__name__)
 
 def provider_status(studio: str) -> bool:
 
-    if studio in ("text", "writing", "document"):
-        return bool(
-            settings.text_provider_url
-            and settings.text_provider_api_key
-            and settings.text_provider_model
-        )
+    if studio in ("image", "graphics"):
+    return bool(settings.hf_token)
 
     if studio in ("image", "graphics"):
         return bool(settings.gemini_api_key)
@@ -122,82 +118,69 @@ async def submit_media_job(
     )
 
 
-# GOOGLE GEMINI IMAGE GENERATION
+# HUGGING FACE IMAGE GENERATION
 
-def _generate_gemini_image(prompt: str) -> str:
+def _generate_huggingface_image(prompt: str) -> str:
+    client = Client(
+        settings.hf_image_space,
+        hf_token=settings.hf_token
+    )
 
-    if not settings.gemini_api_key:
+    result = client.predict(
+        prompt=prompt,
+        input_images=[],
+        negative_prompt="",
+        true_cfg_scale=1.0,
+        num_inference_steps=40,
+        seed=0,
+        resolution="1024",
+        aspect_ratio="Auto",
+        api_name="/generate"
+    )
+
+    # Extract the generated image file.
+    def find_image(value):
+        if isinstance(value, str) and os.path.isfile(value):
+            return value
+
+        if isinstance(value, dict):
+            for key in ("path", "name"):
+                candidate = value.get(key)
+                if isinstance(candidate, str) and os.path.isfile(candidate):
+                    return candidate
+
+        if isinstance(value, (list, tuple)):
+            for item in value:
+                found = find_image(item)
+                if found:
+                    return found
+
+        return None
+
+    image_path = find_image(result)
+
+    if not image_path:
         raise RuntimeError(
-            "Google Gemini API key is not configured."
+            "Hugging Face returned no readable image file."
         )
 
-    client = genai.Client(
-        api_key=settings.gemini_api_key
-    )
+    image_bytes = Path(image_path).read_bytes()
+    mime_type = mimetypes.guess_type(image_path)[0] or "image/png"
 
-    response = client.models.generate_content(
-        model="gemini-3.1-flash-image",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE"]
-        )
-    )
+    import base64
+    encoded = base64.b64encode(image_bytes).decode("utf-8")
 
-    if not response.candidates:
-        raise RuntimeError(
-            "Gemini returned no image candidates."
-        )
-
-    for candidate in response.candidates:
-
-        if not candidate.content:
-            continue
-
-        for part in candidate.content.parts or []:
-
-            if not part.inline_data:
-                continue
-
-            image_bytes = part.inline_data.data
-
-            if not image_bytes:
-                continue
-
-            if isinstance(image_bytes, str):
-                image_bytes = base64.b64decode(image_bytes)
-
-            encoded = base64.b64encode(
-                image_bytes
-            ).decode("utf-8")
-
-            mime_type = (
-                part.inline_data.mime_type
-                or "image/png"
-            )
-
-            return f"data:{mime_type};base64,{encoded}"
-
-    raise RuntimeError(
-        "Gemini did not return image data. "
-        "Check the model response and API access."
-    )
+    return f"data:{mime_type};base64,{encoded}"
 
 
 async def generate_image(prompt: str) -> str:
+    if not settings.hf_token:
+        raise RuntimeError("HF_TOKEN is not configured on Render.")
 
-    if not settings.gemini_api_key:
-        raise RuntimeError(
-            "Google Gemini API key is not configured."
-        )
-
-    try:
-        return await asyncio.to_thread(
-            _generate_gemini_image,
-            prompt
-        )
-    except Exception:
-        logger.exception("Gemini image generation failed")
-        raise
+    return await asyncio.to_thread(
+        _generate_huggingface_image,
+        prompt
+    )
 
 
 # EXISTING RUNWAY BACKUP INTEGRATION
