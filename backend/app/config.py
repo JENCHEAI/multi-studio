@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_service_role_key: str = ""
     gemini_api_key: str = ""
+	hf_token: str = ""
+	hf_image_space: str = "hugging-apps/qwen-image-2-1"
     google_cloud_project: str = ""
     google_cloud_location: str = "us-central1"
     google_application_credentials: str = ""
