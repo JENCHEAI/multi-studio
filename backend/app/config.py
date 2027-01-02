@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     google_cloud_storage_bucket: str = ""
     veo_enabled: bool = True
     max_upload_mb: int = 20
+    hf_token: str = ""
+	hf_image_space: str = "hugging-apps/qwen-image-2-1"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
