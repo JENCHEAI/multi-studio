@@ -6,3 +6,4 @@ httpx==0.28.1
 supabase==2.15.0
 google-genai
 runwayml
+gradio_client>=1.10.0
