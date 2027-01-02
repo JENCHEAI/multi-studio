@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import logging
 import httpx
 
 from google import genai
@@ -8,21 +9,25 @@ from google.genai import types
 from app.config import settings
 
 
+logger = logging.getLogger(__name__)
+
+
 # PROVIDER STATUS
 
 def provider_status(studio: str) -> bool:
-    if studio in ("text", "writing", "document", "graphics"):
+
+    if studio in ("text", "writing", "document"):
         return bool(
             settings.text_provider_url
             and settings.text_provider_api_key
             and settings.text_provider_model
         )
 
-    if studio == "image":
+    if studio in ("image", "graphics"):
         return bool(settings.gemini_api_key)
 
     if studio == "video":
-        # Google Veo integration is not connected yet.
+        # Veo is not connected to the main generation route yet.
         return False
 
     if studio == "music":
@@ -86,7 +91,12 @@ async def generate_text(
         response.raise_for_status()
         data = response.json()
 
-    return data["choices"][0]["message"]["content"]
+    try:
+        return data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError(
+            "Text provider returned an unexpected response."
+        ) from exc
 
 
 # MEDIA JOB PLACEHOLDER
@@ -96,6 +106,7 @@ async def submit_media_job(
     tool: str,
     prompt: str
 ):
+
     if not provider_status(studio):
         raise RuntimeError(
             f"{studio.title()} provider is not configured."
@@ -133,32 +144,37 @@ def _generate_gemini_image(prompt: str) -> str:
         )
 
     for candidate in response.candidates:
+
         if not candidate.content:
             continue
 
         for part in candidate.content.parts or []:
-            if part.inline_data and part.inline_data.data:
 
-                image_bytes = part.inline_data.data
+            if not part.inline_data:
+                continue
 
-                if isinstance(image_bytes, str):
-                    image_bytes = base64.b64decode(image_bytes)
+            image_bytes = part.inline_data.data
 
-                encoded = base64.b64encode(
-                    image_bytes
-                ).decode("utf-8")
+            if not image_bytes:
+                continue
 
-                mime_type = (
-                    part.inline_data.mime_type
-                    or "image/png"
-                )
+            if isinstance(image_bytes, str):
+                image_bytes = base64.b64decode(image_bytes)
 
-                return (
-                    f"data:{mime_type};base64,{encoded}"
-                )
+            encoded = base64.b64encode(
+                image_bytes
+            ).decode("utf-8")
+
+            mime_type = (
+                part.inline_data.mime_type
+                or "image/png"
+            )
+
+            return f"data:{mime_type};base64,{encoded}"
 
     raise RuntimeError(
-        "Gemini completed without returning an image."
+        "Gemini did not return image data. "
+        "Check the model response and API access."
     )
 
 
@@ -169,10 +185,14 @@ async def generate_image(prompt: str) -> str:
             "Google Gemini API key is not configured."
         )
 
-    return await asyncio.to_thread(
-        _generate_gemini_image,
-        prompt
-    )
+    try:
+        return await asyncio.to_thread(
+            _generate_gemini_image,
+            prompt
+        )
+    except Exception:
+        logger.exception("Gemini image generation failed")
+        raise
 
 
 # EXISTING RUNWAY BACKUP INTEGRATION
@@ -212,6 +232,7 @@ async def runway_create_task(
     )
 
     async with httpx.AsyncClient(timeout=90) as client:
+
         response = await client.post(
             url,
             headers=runway_headers(),
@@ -231,6 +252,7 @@ async def generate_video_task(
 ):
 
     if prompt_image:
+
         endpoint = "/v1/image_to_video"
 
         payload = {
@@ -242,6 +264,7 @@ async def generate_video_task(
         }
 
     else:
+
         endpoint = "/v1/text_to_video"
 
         payload = {
@@ -299,12 +322,18 @@ async def generate_speech_task(prompt: str):
 
 async def get_runway_task(task_id: str):
 
+    if not settings.video_provider_url:
+        raise RuntimeError(
+            "Runway API URL is not configured."
+        )
+
     url = (
         settings.video_provider_url.rstrip("/")
         + f"/v1/tasks/{task_id}"
     )
 
     async with httpx.AsyncClient(timeout=30) as client:
+
         response = await client.get(
             url,
             headers=runway_headers()
