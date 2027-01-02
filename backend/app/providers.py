@@ -143,7 +143,6 @@ def _generate_huggingface_image(prompt: str) -> str:
         api_name="/generate"
     )
 
-    # Extract the generated image file.
     def find_image(value):
         if isinstance(value, str) and os.path.isfile(value):
             return value
@@ -166,13 +165,13 @@ def _generate_huggingface_image(prompt: str) -> str:
 
     if not image_path:
         raise RuntimeError(
-            "Hugging Face returned no readable image file."
+            "Hugging Face did not return a readable image."
         )
 
     image_bytes = Path(image_path).read_bytes()
+
     mime_type = mimetypes.guess_type(image_path)[0] or "image/png"
 
-    import base64
     encoded = base64.b64encode(image_bytes).decode("utf-8")
 
     return f"data:{mime_type};base64,{encoded}"
@@ -180,7 +179,7 @@ def _generate_huggingface_image(prompt: str) -> str:
 
 async def generate_image(prompt: str) -> str:
     if not settings.hf_token:
-        raise RuntimeError("HF_TOKEN is not configured on Render.")
+        raise RuntimeError("HF_TOKEN is not configured.")
 
     return await asyncio.to_thread(
         _generate_huggingface_image,
