@@ -1,7 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings:
+class Settings(BaseSettings):
     app_name: str = "JENCHE AI MULTI STUDIO"
     app_env: str = "development"
     frontend_origin: str = "http://localhost:5500"
