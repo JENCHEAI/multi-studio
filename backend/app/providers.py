@@ -19,14 +19,17 @@ logger = logging.getLogger(__name__)
 
 def provider_status(studio: str) -> bool:
 
-    if studio in ("image", "graphics"):
-    	return bool(settings.hf_token)
+    if studio in ("text", "writing", "document"):
+        return bool(
+            settings.text_provider_url
+            and settings.text_provider_api_key
+            and settings.text_provider_model
+        )
 
     if studio in ("image", "graphics"):
-    	return bool(settings.hf_token)
+        return bool(settings.hf_token)
 
     if studio == "video":
-        # Veo is not connected to the main generation route yet.
         return False
 
     if studio == "music":
